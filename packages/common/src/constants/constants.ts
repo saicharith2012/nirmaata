@@ -1,0 +1,1 @@
+export const app_name = "Nirm\u0101ta"
