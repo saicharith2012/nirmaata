@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -12,3 +7,179 @@ datasource db {
   provider = "postgresql"
 }
 
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum ExecutionStatus {
+  STARTING
+  RUNNING
+  FINISHED
+  FAILED
+  CANCELLED
+}
+
+enum ToolType {
+  SHELL
+  READ_FILE
+  WRITE_FILE
+  DELETE_FILE
+  LSP
+  BROWSER
+  GIT
+  DEPLOYMENT
+  USER_INTERACTION
+  MCP
+}
+
+enum ToolCallStatus {
+  CREATED
+  QUEUED
+  RECEIVED
+  RUNNING
+  FINISHED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  password           String
+  githubInstallation GithubInstallation?
+  projects           Project[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+}
+
+model GithubInstallation {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  GithubInstallationId String
+  GithubUsername       String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Project {
+  id                  String              @id @default(cuid())
+  projectName         String              @unique
+  userId              String
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions            Session[]
+  projectRepositories ProjectRepository[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+}
+
+model Session {
+  id                  String              @id @default(cuid())
+  title               String?
+  projectId           String
+  project             Project             @relation(fields: [projectId], references: [id])
+  sessionRepositories SessionRepository[]
+  workspace           Workspace?
+  messages            Message[]
+  executions          Execution[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  workspaceId         String
+}
+
+model Repository {
+  id                   String              @id @default(cuid())
+  repoName             String
+  providerRepositoryId String              @unique
+  owner                String
+  fullName             String
+  cloneURL             String              @unique
+  htmlURL              String              @unique
+  defaultBranch        String
+  projectRepositories  ProjectRepository[]
+  sessionRepositories  SessionRepository[]
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+}
+
+model ProjectRepository {
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id])
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@id([projectId, repositoryId])
+}
+
+model SessionRepository {
+  sessionId    String
+  session      Session    @relation(fields: [sessionId], references: [id])
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@id([sessionId, repositoryId])
+}
+
+model Workspace {
+  id               String    @id @default(cuid())
+  sessionId        String    @unique
+  session          Session   @relation(fields: [sessionId], references: [id])
+  snapshotKey      String?
+  lastActivityAt   DateTime  @default(now())
+  lastCheckpointAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   Session     @relation(fields: [sessionId], references: [id])
+  content   String
+  role      MessageRole
+  execution Execution?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model Execution {
+  id          String          @id @default(cuid())
+  sessionId   String
+  session     Session         @relation(fields: [sessionId], references: [id])
+  messageId   String          @unique
+  message     Message         @relation(fields: [messageId], references: [id])
+  status      ExecutionStatus
+  toolcalls   ToolCall[]
+  startedAt   DateTime
+  completedAt DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model ToolCall {
+  id          String         @id @default(cuid())
+  executionId String
+  execution   Execution      @relation(fields: [executionId], references: [id])
+  toolType    ToolType
+  input       Json
+  status      ToolCallStatus
+  result      ToolResult?
+  attempts    Int
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model ToolResult {
+  id         String   @id @default(cuid())
+  toolCallId String   @unique
+  toolcall   ToolCall @relation(fields: [toolCallId], references: [id])
+  output     Json
+  error      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
