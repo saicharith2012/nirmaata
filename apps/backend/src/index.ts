@@ -10,6 +10,6 @@ app.get("/health", (req, res) => {
   res.status(200).send(`${app_name} API server is up and running.`);
 });
 
-app.listen(env.port, () => {
-  console.log(`${app_name} API Server running on port ${env.port}`);
+app.listen(env.PORT, () => {
+  console.log(`${app_name} API Server running on port ${env.PORT}`);
 });
