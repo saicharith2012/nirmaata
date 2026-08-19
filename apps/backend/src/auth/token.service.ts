@@ -6,7 +6,7 @@ export function generateAccessToken(userId: string): string {
   return jwt.sign(
     {
       userId,
-      expiry: env.ACCESS_TOKEN_HOURS_TO_EXPIRY,
+      expiry: Date.now() + (Number(env.ACCESS_TOKEN_HOURS_TO_EXPIRY) * 60 * 60 * 1000),
     },
     env.JWT_SECRET,
   );
